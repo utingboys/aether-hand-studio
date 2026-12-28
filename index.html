@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AETHER — Interactive 3D Hand Tracking Studio</title>
+  <meta name="description" content="Kontrol 32.000 partikel 3D holografik dengan gestur tangan secara real-time di browser." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Layered Visual Stage -->
+  <div id="stage" class="stage">
+    <video id="webcam" class="stage-video mirrored" autoplay playsinline muted></video>
+    <div class="stage-vignette"></div>
+    <canvas id="webgl-canvas" class="stage-webgl"></canvas>
+    <canvas id="hud-canvas" class="stage-hud"></canvas>
+
+    <!-- 9:16 TikTok / Reels Safe Frame Guide -->
+    <div id="tiktok-frame" class="tiktok-frame hidden" aria-hidden="true">
+      <div class="tiktok-shade left"></div>
+      <div class="tiktok-viewport">
+        <span class="frame-corner tl"></span>
+        <span class="frame-corner tr"></span>
+        <span class="frame-corner bl"></span>
+        <span class="frame-corner br"></span>
+        <div class="tiktok-badge">9:16 TIKTOK SAFE FRAME</div>
+      </div>
+      <div class="tiktok-shade right"></div>
+    </div>
+  </div>
+
+  <!-- Top Minimal Bar -->
+  <header id="top-bar" class="top-bar hud-interactive">
+    <div class="brand-cluster">
+      <div class="brand-pill">
+        <span class="brand-orb"></span>
+        <span class="brand-title">AETHER</span>
+        <span class="brand-divider"></span>
+        <span id="mode-pill" class="mode-tag">INTERAKTIF</span>
+      </div>
+      <div class="telemetry-pill" title="Performa Real-Time">
+        <span id="fps-val">60</span><span class="unit">FPS</span>
+        <span class="dot">·</span>
+        <span id="particle-val">28K</span><span class="unit">PTS</span>
+      </div>
+    </div>
+
+    <!-- Center Dynamic Gesture & Formation Status -->
+    <div id="gesture-banner" class="gesture-banner">
+      <span id="gesture-dot" class="gesture-dot"></span>
+      <span id="gesture-title" class="gesture-title">Cosmos Galaxy</span>
+      <span class="gesture-sep">—</span>
+      <span id="gesture-hint" class="gesture-hint">Gerakkan mouse atau aktifkan kamera hand tracking</span>
+    </div>
+
+    <!-- Right Creator Controls -->
+    <div class="action-cluster">
+      <button id="btn-camera" class="btn-primary" title="Aktifkan Kamera Hand Tracking (Webcam)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+          <circle cx="12" cy="13" r="3"/>
+        </svg>
+        <span id="btn-camera-text">Kamera</span>
+      </button>
+
+      <button id="btn-demo" class="btn-glass" title="Jalankan Demo Animasi Tangan Virtual">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        <span>Demo</span>
+      </button>
+
+      <button id="btn-record" class="btn-glass btn-record" title="Rekam Video Konten (.webm) [R]">
+        <span class="rec-dot"></span>
+        <span id="rec-label">Rekam</span>
+      </button>
+
+      <button id="btn-snapshot" class="btn-icon" title="Ambil Foto PNG">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="3"/>
+          <circle cx="12" cy="12" r="3.5"/>
+        </svg>
+      </button>
+
+      <button id="btn-tiktok" class="btn-icon" title="Frame Vertikal 9:16 TikTok">
+        <span class="mono-mini">9:16</span>
+      </button>
+
+      <button id="btn-audio" class="btn-icon" title="Efek Suara Sci-Fi Synth [M]">
+        <svg id="icon-audio-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <line x1="23" y1="9" x2="17" y2="15"/>
+          <line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+        <svg id="icon-audio-on" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+      </button>
+
+      <button id="btn-settings" class="btn-icon" title="Pengaturan Visual & Kamera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+          <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+          <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+        </svg>
+      </button>
+
+      <button id="btn-guide" class="btn-icon" title="Panduan Gestur Tangan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      </button>
+
+      <button id="btn-clean" class="btn-icon" title="Mode Bersih untuk Rekam Layar [H]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Subtle Un-Hide Button when Clean Mode is active -->
+  <button id="btn-restore-ui" class="restore-ui-btn hud-interactive hidden" title="Tampilkan UI kembali [H]">
+    Tampilkan Kontrol [H]
+  </button>
+
+  <!-- Floating Settings Popover -->
+  <aside id="settings-panel" class="settings-panel hud-interactive hidden">
+    <div class="panel-header">
+      <span>Studio Visual</span>
+      <button id="btn-close-settings" class="mini-close" aria-label="Tutup">×</button>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Transparansi Kamera AR</span>
+        <strong id="val-cam-opacity">38%</strong>
+      </div>
+      <input id="slider-cam-opacity" type="range" min="0" max="90" value="38" />
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Intensitas Neon Bloom</span>
+        <strong id="val-bloom">0.62</strong>
+      </div>
+      <input id="slider-bloom" type="range" min="15" max="150" value="62" />
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-label">
+        <span>Kepadatan Partikel</span>
+      </div>
+      <div class="seg-group" id="quality-group">
+        <button data-count="14000" class="seg-btn">14K</button>
+        <button data-count="28000" class="seg-btn active">28K</button>
+        <button data-count="45000" class="seg-btn">45K</button>
+      </div>
+    </div>
+
+    <div class="setting-toggle-row">
+      <span>Tampilkan Kerangka Tangan</span>
+      <label class="switch">
+        <input id="toggle-skeleton" type="checkbox" checked />
+        <span class="slider-round"></span>
+      </label>
+    </div>
+
+    <div class="setting-toggle-row">
+      <span>Mirror Kamera (Selfie)</span>
+      <label class="switch">
+        <input id="toggle-mirror" type="checkbox" checked />
+        <span class="slider-round"></span>
+      </label>
+    </div>
+  </aside>
+
+  <!-- Non-Blocking Welcome Launch Pill (shows over live cosmos on first load) -->
+  <section id="welcome-card" class="welcome-card hud-interactive">
+    <div class="welcome-eyebrow">HAND-TRACKED KINETIC PARTICLE STUDIO</div>
+    <h1>Kendalikan 28.000 Partikel 3D dengan Tanganmu</h1>
+    <p>
+      Gerakkan telapak tangan, cubit untuk membuat vortex gravitasi, kepalkan lalu lepas untuk
+      <strong>Supernova</strong>, atau satukan 2 tangan untuk efek <strong>Hollow Purple Fusion</strong>.
+    </p>
+    <div class="welcome-actions">
+      <button id="welcome-start-cam" class="btn-cta-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+          <circle cx="12" cy="13" r="3"/>
+        </svg>
+        Aktifkan Hand Tracking
+      </button>
+      <button id="welcome-start-demo" class="btn-cta-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>
+        Coba Demo Tangan Virtual
+      </button>
+    </div>
+    <button id="welcome-dismiss" class="welcome-skip">Atau jelajahi langsung dengan mouse / sentuhan</button>
+    <div id="welcome-status" class="welcome-status hidden"></div>
+  </section>
+
+  <!-- Bottom Floating Dock: Formations + Palettes + Supernova -->
+  <nav id="bottom-dock" class="bottom-dock hud-interactive" aria-label="Formasi Partikel & Warna">
+    <div id="formation-bar" class="formation-bar"></div>
+    <div class="dock-sep"></div>
+    <div id="palette-bar" class="palette-bar" title="Ganti Palet Warna Neon [C]"></div>
+    <div class="dock-sep"></div>
+    <button id="btn-supernova" class="btn-nova" title="Ledakan Supernova [Space]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </svg>
+      <span>Nova</span>
+    </button>
+  </nav>
+
+  <!-- Gesture Guide Modal -->
+  <div id="guide-modal" class="modal-backdrop hud-interactive hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="guide-card">
+      <div class="guide-header">
+        <div>
+          <div class="guide-eyebrow">PANDUAN GESTUR</div>
+          <h2 id="guide-title">Kontrol Tangan Real-Time</h2>
+        </div>
+        <button id="btn-close-guide" class="mini-close" aria-label="Tutup">×</button>
+      </div>
+
+      <div class="gesture-grid">
+        <div class="gesture-item">
+          <div class="g-badge cyan">OPEN PALM</div>
+          <h3>Telapak Terbuka (5 Jari)</h3>
+          <p>Putar, arahkan, dan lebarkan medan energi partikel 3D mengikuti gerak tanganmu. Di mode Mandala, muncul segel Doctor Strange di telapak!</p>
+        </div>
+
+        <div class="gesture-item">
+          <div class="g-badge violet">PINCH</div>
+          <h3>Cubit (Jempol + Telunjuk)</h3>
+          <p>Menciptakan pusat gravitasi vortex di ujung jari — ribuan partikel langsung tersedot berputar mengelilingi jarimu.</p>
+        </div>
+
+        <div class="gesture-item">
+          <div class="g-badge amber">FIST → OPEN</div>
+          <h3>Kepal lalu Buka Tangan</h3>
+          <p>Kepalkan tangan untuk memadatkan seluruh galaksi menjadi inti energi panas, lalu buka cepat untuk meledakkan <strong>Supernova Shockwave</strong>!</p>
+        </div>
+
+        <div class="gesture-item">
+          <div class="g-badge cyan">POINT (1 JARI)</div>
+          <h3>Telunjuk Laser Wand</h3>
+          <p>Belah dan ukir aliran partikel dengan jejak komet bercahaya di ujung telunjukmu.</p>
+        </div>
+
+        <div class="gesture-item">
+          <div class="g-badge pink">PEACE (2 JARI)</div>
+          <h3>Tahan 0.6 Detik → Morph</h3>
+          <p>Tunjukkan gestur ✌️ hingga lingkaran penuh untuk otomatis berubah ke formasi berikutnya (Galaxy → Saturn → Heart → Mandala → DNA → Vortex).</p>
+        </div>
+
+        <div class="gesture-item">
+          <div class="g-badge violet">2 TANGAN</div>
+          <h3>Scale, Twist &amp; Hollow Fusion</h3>
+          <p>Rentangkan 2 tangan untuk zoom &amp; putar hologram ala Jarvis. <strong>Dekatkan tangan Merah + Biru</strong> sampai menyatu untuk ledakan <strong>Hollow Purple</strong>!</p>
+        </div>
+      </div>
+
+      <div class="shortcut-footer">
+        <span><kbd>1</kbd>–<kbd>6</kbd> Bentuk</span>
+        <span><kbd>C</kbd> Warna</span>
+        <span><kbd>Space</kbd> Supernova</span>
+        <span><kbd>M</kbd> Suara</span>
+        <span><kbd>R</kbd> Rekam</span>
+        <span><kbd>H</kbd> Sembunyikan UI</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
